@@ -21,6 +21,16 @@ class BillAttachmentSchema(BaseModel):
 class BillCreate(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
+    company_id: Optional[int] = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "company_id",
+            "companyId",
+            "user_company_id",
+            "userCompanyID",
+            "company",
+        ),
+    )
     bill_name: str = Field(..., max_length=500, validation_alias=AliasChoices("bill_name", "billName"))
     bill_number: Optional[str] = Field(default=None, validation_alias=AliasChoices("bill_number", "billNumber"))
     total_amount: float = Field(..., gt=0, validation_alias=AliasChoices("total_amount", "totalAmount"))
@@ -39,7 +49,16 @@ class BillCreate(BaseModel):
     vendor_gst: Optional[str] = Field(default=None, validation_alias=AliasChoices("vendor_gst", "vendorGst"))
     vendor_phone: Optional[str] = Field(default=None, validation_alias=AliasChoices("vendor_phone", "vendorPhone"))
     vendor_email: Optional[str] = Field(default=None, validation_alias=AliasChoices("vendor_email", "vendorEmail"))
-    executive_id: int = Field(..., validation_alias=AliasChoices("executive_id", "executiveId"))
+    executive_id: Optional[int] = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "executive_id",
+            "executiveId",
+            "user_id",
+            "userId",
+            "loggedin_user_id",
+        ),
+    )
     branch_id: Optional[int] = Field(default=None, validation_alias=AliasChoices("branch_id", "branchId"))
 
     @field_validator("bill_date", "due_date", mode="before")

@@ -7,6 +7,7 @@ from uuid import UUID
 import os
 from app.models.expense import Bill, BillAttachment, BillStatus
 from app.models.executive import Executive
+from app.models.company import Company
 from app.models.tag import Tag
 from app.schemas.tag import TagCreate
 from app.services.tag_service import TagService
@@ -17,6 +18,74 @@ import math
 class ExpenseService:
     def __init__(self, db: Session):
         self.db = db
+
+    def _ensure_local_company(self, company_id: int) -> Company:
+        """
+        Ensure a local companies row exists for FK-linked inserts.
+        """
+        company = self.db.query(Company).filter(Company.id == company_id).first()
+        if company:
+            return company
+
+        company = Company(id=company_id, name=f"Company {company_id}")
+        self.db.add(company)
+        try:
+            self.db.commit()
+        except IntegrityError:
+            self.db.rollback()
+        company = self.db.query(Company).filter(Company.id == company_id).first()
+        if not company:
+            raise ValueError(f"COMPANY_NOT_FOUND|Company with id '{company_id}' is not available")
+        return company
+
+    def _ensure_local_executive(self, executive_id: int, company_id: int) -> Executive:
+        """
+        Ensure a local executives row exists for FK-linked bill/tag inserts.
+        """
+        local_executive = self.db.query(Executive).filter(Executive.id == executive_id).first()
+        if local_executive:
+            return local_executive
+
+        executive_service = ExecutiveService(self.db)
+        remote_executive = executive_service.get_executive_from_bizwy_by_id(
+            executive_id=executive_id,
+            company_id=company_id,
+        )
+        if not remote_executive:
+            raise ValueError(
+                f"EXECUTIVE_NOT_FOUND|Executive with id '{executive_id}' not found in Bizwy/local data"
+            )
+
+        created = Executive(
+            id=remote_executive.id,
+            company_id=remote_executive.company_id or company_id,
+            name=remote_executive.name,
+            email=remote_executive.email,
+            phone=remote_executive.phone,
+            employee_code=remote_executive.employee_code,
+            designation=remote_executive.designation,
+            status=remote_executive.status or "ACTIVE",
+        )
+        self.db.add(created)
+        try:
+            self.db.commit()
+        except IntegrityError:
+            # Another request may have created this executive concurrently,
+            # or remote profile fields (e.g., email) may violate local uniqueness.
+            self.db.rollback()
+            created.email = None
+            created.employee_code = None
+            self.db.add(created)
+            try:
+                self.db.commit()
+            except IntegrityError:
+                self.db.rollback()
+        local_executive = self.db.query(Executive).filter(Executive.id == executive_id).first()
+        if not local_executive:
+            raise ValueError(
+                f"EXECUTIVE_NOT_FOUND|Executive with id '{executive_id}' could not be synced locally"
+            )
+        return local_executive
 
     def _resolve_company_id(self, requested_company_id: int, executive_id: int) -> int:
         """
@@ -61,6 +130,8 @@ class ExpenseService:
     def create_bill(self, bill_data: BillCreate, company_id: int) -> Bill:
         """Create a new bill"""
         company_id = self._resolve_company_id(company_id, bill_data.executive_id)
+        self._ensure_local_company(company_id)
+        self._ensure_local_executive(bill_data.executive_id, company_id)
 
         # Resolve category/tag from string category, tag id, and custom tag.
         tag_id = bill_data.tag_id

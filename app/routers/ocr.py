@@ -4,10 +4,11 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.routers.request_context import resolve_company_id, resolve_user_id
 from app.models.expense import Bill, BillAttachment
 from app.schemas.expense import BillCreate
 from app.services.expense_service import ExpenseService
@@ -19,11 +20,16 @@ router = APIRouter()
 
 @router.post("/scan", response_model=dict)
 async def scan_bill(
+    request: Request,
     file: UploadFile = File(...),
     executive_id: Optional[int] = Form(None),
     upload_type: str = Form("CAMERA"),
     db: Session = Depends(get_db),
 ):
+    company_id = resolve_company_id(request)
+    resolved_user_id = resolve_user_id(request, executive_id)
+    if resolved_user_id is None:
+        raise HTTPException(status_code=400, detail="userId/executive_id is required")
     normalized_upload_type = (upload_type or "CAMERA").strip().upper()
     if normalized_upload_type != "CAMERA":
         raise HTTPException(
@@ -57,7 +63,7 @@ async def scan_bill(
     result = await ocr_service.process_bill_image(
         file_path=str(file_path),
         file_type=allowed_types[file.content_type],
-        company_id=2,
+        company_id=company_id,
     )
     if not result.get("success"):
         raise HTTPException(status_code=422, detail=result.get("error", "OCR processing failed"))
@@ -82,14 +88,14 @@ async def scan_bill(
             vendor_gst=extracted.get("vendor_gst"),
             vendor_phone=extracted.get("vendor_phone"),
             vendor_email=extracted.get("vendor_email"),
-            executive_id=executive_id or 1,
+            executive_id=resolved_user_id,
             branch_id=None,
         )
     except Exception as exc:
         raise HTTPException(status_code=422, detail=f"Invalid OCR extracted data: {exc}")
 
     expense_service = ExpenseService(db)
-    bill = expense_service.create_bill(bill_payload, company_id=2)
+    bill = expense_service.create_bill(bill_payload, company_id=company_id)
 
     attachment = BillAttachment(
         bill_id=bill.id,
@@ -120,12 +126,14 @@ async def scan_bill(
 
 @router.post("/process/{bill_id}/{attachment_id}", response_model=dict)
 async def process_existing_attachment(
+    request: Request,
     bill_id: uuid.UUID,
     attachment_id: uuid.UUID,
     executive_id: Optional[int] = Form(None),
     db: Session = Depends(get_db),
 ):
-    bill = db.query(Bill).filter(Bill.id == bill_id, Bill.company_id == 2).first()
+    company_id = resolve_company_id(request)
+    bill = db.query(Bill).filter(Bill.id == bill_id, Bill.company_id == company_id).first()
     if not bill:
         raise HTTPException(status_code=404, detail="Bill not found")
 
@@ -153,7 +161,7 @@ async def process_existing_attachment(
     result = await ocr_service.process_bill_image(
         file_path=attachment.file_path,
         file_type=attachment.file_type,
-        company_id=2,
+        company_id=company_id,
     )
     if not result.get("success"):
         raise HTTPException(status_code=422, detail=result.get("error", "OCR processing failed"))

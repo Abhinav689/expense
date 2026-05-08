@@ -128,22 +128,29 @@ class ExecutiveService:
             or os.getenv("userCompanyID")
             or str(company_id)
         )
-        bizwy_user_id = str(
+        resolved_bizwy_user_id = (
             loggedin_user_id
             or os.getenv("BIZWY_USER_ID")
             or os.getenv("LOGGEDIN_USER_ID")
             or os.getenv("USER_ID")
             or os.getenv("userID")
-            or 1
         )
-        bizwy_loggedin_user_type = str(
+        resolved_bizwy_user_type = (
             loggedin_user_type
             or os.getenv("BIZWY_USER_TYPE")
             or os.getenv("LOGGEDIN_USER_TYPE")
             or os.getenv("USER_TYPE")
             or os.getenv("userType")
-            or 1
         )
+        if not resolved_bizwy_user_id or not resolved_bizwy_user_type:
+            logger.warning(
+                "Skipping Bizwy executives call because logged-in user context is missing. company_id=%s",
+                bizwy_company_id,
+            )
+            return self.list_executives(company_id, page, page_size, search, status)
+
+        bizwy_user_id = str(resolved_bizwy_user_id)
+        bizwy_loggedin_user_type = str(resolved_bizwy_user_type)
         bizwy_target_user_type = int(
             os.getenv("BIZWY_EXECUTIVE_USER_TYPE")
             or os.getenv("EXECUTIVE_USER_TYPE")
@@ -210,19 +217,34 @@ class ExecutiveService:
             total = int(total) if total is not None else len(executives)
             total_pages = math.ceil(total / page_size) if total > 0 else 0
 
-            if not executives and loggedin_user_id:
-                one_exec = self._fetch_notification_user_by_id(
-                    executive_id=int(loggedin_user_id),
-                    company_id=company_id,
-                )
-                if one_exec:
-                    return ExecutiveListResponse(
-                        executives=[one_exec],
-                        total=1,
-                        page=page,
-                        page_size=page_size,
-                        total_pages=1,
+            if not executives:
+                candidate_ids: list[int] = []
+                for value in [
+                    loggedin_user_id,
+                    bizwy_user_id,
+                    os.getenv("BIZWY_FALLBACK_EXECUTIVE_ID"),
+                ]:
+                    try:
+                        if value is not None:
+                            parsed = int(value)
+                            if parsed not in candidate_ids:
+                                candidate_ids.append(parsed)
+                    except (TypeError, ValueError):
+                        continue
+
+                for candidate_id in candidate_ids:
+                    one_exec = self._fetch_notification_user_by_id(
+                        executive_id=candidate_id,
+                        company_id=company_id,
                     )
+                    if one_exec:
+                        return ExecutiveListResponse(
+                            executives=[one_exec],
+                            total=1,
+                            page=page,
+                            page_size=page_size,
+                            total_pages=1,
+                        )
 
             return ExecutiveListResponse(
                 executives=executives,

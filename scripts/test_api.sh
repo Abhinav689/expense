@@ -85,7 +85,7 @@ test_endpoint "POST" "/expenses/" \
         \"transaction_type\": \"OUT\",
         \"description\": \"Test expense\",
         \"vendor_name\": \"Test Vendor\",
-        \"executive_id\": 1,
+        \"userId\": 1,
         \"tag_id\": 1
     }" \
     "Create new expense"
