@@ -35,17 +35,28 @@ class ExpenseService:
         if bizwy_executive:
             return bizwy_executive.company_id or requested_company_id
 
-        if bizwy_enabled:
-            raise ValueError(
-                f"EXECUTIVE_NOT_FOUND|Executive with id '{executive_id}' not found in Bizwy data"
-            )
-
-        # Local fallback for offline / non-Bizwy environments.
+        # Local fallback for offline / partially available Bizwy environments.
         executive = self.db.query(Executive).filter(Executive.id == executive_id).first()
         if executive:
             return executive.company_id or requested_company_id
 
-        raise ValueError(f"EXECUTIVE_NOT_FOUND|Executive with id '{executive_id}' not found in Bizwy/local data")
+        # Optional safety fallback for production stability.
+        fallback_executive_id = os.getenv("BIZWY_FALLBACK_EXECUTIVE_ID")
+        if bizwy_enabled and fallback_executive_id:
+            try:
+                fallback_id = int(fallback_executive_id)
+                fallback_exec = executive_service.get_executive_from_bizwy_by_id(
+                    executive_id=fallback_id,
+                    company_id=requested_company_id,
+                )
+                if fallback_exec:
+                    return fallback_exec.company_id or requested_company_id
+            except Exception:
+                pass
+
+        raise ValueError(
+            f"EXECUTIVE_NOT_FOUND|Executive with id '{executive_id}' not found in Bizwy/local data"
+        )
     
     def create_bill(self, bill_data: BillCreate, company_id: int) -> Bill:
         """Create a new bill"""

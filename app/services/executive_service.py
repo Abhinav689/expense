@@ -110,6 +110,8 @@ class ExecutiveService:
         page_size: int = 20,
         search: Optional[str] = None,
         status: Optional[str] = None,
+        loggedin_user_id: Optional[int] = None,
+        loggedin_user_type: Optional[int] = None,
     ) -> ExecutiveListResponse:
         """Fetch executives from Bizwy API with local fallback."""
         base_url = os.getenv("BIZWY_BASE_URL", "").rstrip("/")
@@ -123,19 +125,21 @@ class ExecutiveService:
             or os.getenv("userCompanyID")
             or str(company_id)
         )
-        bizwy_user_id = (
-            os.getenv("BIZWY_USER_ID")
+        bizwy_user_id = str(
+            loggedin_user_id
+            or os.getenv("BIZWY_USER_ID")
             or os.getenv("LOGGEDIN_USER_ID")
             or os.getenv("USER_ID")
             or os.getenv("userID")
-            or "1"
+            or 1
         )
-        bizwy_loggedin_user_type = (
-            os.getenv("BIZWY_USER_TYPE")
+        bizwy_loggedin_user_type = str(
+            loggedin_user_type
+            or os.getenv("BIZWY_USER_TYPE")
             or os.getenv("LOGGEDIN_USER_TYPE")
             or os.getenv("USER_TYPE")
             or os.getenv("userType")
-            or "1"
+            or 1
         )
         bizwy_target_user_type = int(
             os.getenv("BIZWY_EXECUTIVE_USER_TYPE")
@@ -214,6 +218,55 @@ class ExecutiveService:
                 total_pages=0,
             )
 
+    def _parse_notification_user(
+        self,
+        data: dict,
+        fallback_company_id: int,
+    ) -> Optional[ExecutiveResponse]:
+        """
+        Parse notification API user payload into ExecutiveResponse.
+        Expected shape:
+        {"error_flag": false, "data": {...user...}}
+        """
+        if not isinstance(data, dict):
+            return None
+        if data.get("error_flag") is True:
+            return None
+        user = data.get("data")
+        if not isinstance(user, dict):
+            return None
+
+        companies = user.get("companies") or []
+        active_company = next(
+            (
+                item for item in companies
+                if str(item.get("status")) in {"1", "true", "True"}
+            ),
+            None,
+        )
+        company_id = int(
+            (active_company or {}).get("company_id")
+            or fallback_company_id
+        )
+
+        first_name = (user.get("first_name") or "").strip()
+        last_name = (user.get("last_name") or "").strip()
+        full_name = f"{first_name} {last_name}".strip() or "Unknown"
+        login = user.get("login") or {}
+
+        return ExecutiveResponse(
+            id=int(user.get("user_id") or user.get("id") or 0),
+            company_id=company_id,
+            name=full_name,
+            email=login.get("email"),
+            phone=login.get("user_mobile") or user.get("mobile") or user.get("phone"),
+            employee_code=str(user.get("employee_code")) if user.get("employee_code") else None,
+            designation=user.get("designation"),
+            status="ACTIVE" if str(user.get("user_status", 1)) == "1" else "INACTIVE",
+            created_at=datetime.utcnow(),
+            updated_at=datetime.utcnow(),
+        )
+
     def get_executive_from_bizwy_by_id(
         self,
         executive_id: int,
@@ -223,14 +276,29 @@ class ExecutiveService:
         Fetch a specific executive from Bizwy by id.
         Returns None when not found or when Bizwy is not configured/reachable.
         """
-        # Pull a broad page from Bizwy and filter by id. This keeps integration
-        # simple because listUsers.php is already integrated and stable here.
+        # 1) Try notification API direct lookup first. This matches payloads like:
+        #    /notification/api/v1/users/{id}
+        notification_base_url = os.getenv("BIZWY_NOTIFICATION_URL", "").rstrip("/")
+        if notification_base_url:
+            endpoint = f"{notification_base_url}/users/{executive_id}"
+            try:
+                response = requests.get(endpoint, timeout=10)
+                response.raise_for_status()
+                parsed = self._parse_notification_user(response.json(), company_id)
+                if parsed and parsed.id == executive_id:
+                    return parsed
+            except Exception:
+                pass
+
+        # 2) Pull a broad page from listUsers.php and filter by id.
         result = self.list_executives_from_bizwy(
             company_id=company_id,
             page=1,
             page_size=10000,
             search=None,
             status=None,
+            # Prefer using the target executive as the caller context when needed.
+            loggedin_user_id=executive_id,
         )
         for executive in result.executives:
             if executive.id == executive_id:

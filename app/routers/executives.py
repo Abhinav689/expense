@@ -47,6 +47,14 @@ async def list_executives(
     search: Optional[str] = Query(None, description="Search by name, email, or phone"),
     status: Optional[str] = Query(None, description="Filter by status (ACTIVE/INACTIVE)"),
     use_bizwy: bool = Query(True, description="Fetch executives from Bizwy API"),
+    loggedin_user_id: Optional[int] = Query(
+        None,
+        description="Bizwy logged-in user id (optional, dynamic per request)",
+    ),
+    loggedin_user_type: Optional[int] = Query(
+        None,
+        description="Bizwy logged-in user type (optional, dynamic per request)",
+    ),
     db: Session = Depends(get_db)
 ):
     """
@@ -66,6 +74,8 @@ async def list_executives(
             page_size=page_size,
             search=search,
             status=status,
+            loggedin_user_id=loggedin_user_id,
+            loggedin_user_type=loggedin_user_type,
         )
     return service.list_executives(
         company_id=2,
