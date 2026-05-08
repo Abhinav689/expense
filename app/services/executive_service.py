@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import os
 import math
 import requests
+import logging
 from app.models.executive import Executive
 from app.models.expense import Bill
 from app.schemas.executive import (
@@ -14,6 +15,8 @@ from app.schemas.executive import (
     ExecutiveListResponse,
     ExecutiveStats
 )
+
+logger = logging.getLogger(__name__)
 
 class ExecutiveService:
     def __init__(self, db: Session):
@@ -167,6 +170,12 @@ class ExecutiveService:
 
             if isinstance(data, dict):
                 if data.get("error_flag") is True:
+                    logger.warning(
+                        "Bizwy executives call returned error_flag=true. endpoint=%s company_id=%s error=%s",
+                        endpoint,
+                        bizwy_company_id,
+                        data.get("error_message"),
+                    )
                     raise ValueError(data.get("error_message", "Bizwy executives call failed"))
                 raw_items = (
                     data.get("users")
@@ -201,6 +210,20 @@ class ExecutiveService:
             total = int(total) if total is not None else len(executives)
             total_pages = math.ceil(total / page_size) if total > 0 else 0
 
+            if not executives and loggedin_user_id:
+                one_exec = self._fetch_notification_user_by_id(
+                    executive_id=int(loggedin_user_id),
+                    company_id=company_id,
+                )
+                if one_exec:
+                    return ExecutiveListResponse(
+                        executives=[one_exec],
+                        total=1,
+                        page=page,
+                        page_size=page_size,
+                        total_pages=1,
+                    )
+
             return ExecutiveListResponse(
                 executives=executives,
                 total=total,
@@ -208,14 +231,20 @@ class ExecutiveService:
                 page_size=page_size,
                 total_pages=total_pages,
             )
-        except Exception:
-            # Avoid hard dependency on local DB when Bizwy is the intended source.
-            return ExecutiveListResponse(
-                executives=[],
-                total=0,
+        except Exception as exc:
+            logger.exception(
+                "Bizwy executives fetch failed. endpoint=%s company_id=%s loggedin_user_id=%s",
+                endpoint,
+                bizwy_company_id,
+                bizwy_user_id,
+            )
+            # Prefer local fallback over silent empty response.
+            return self.list_executives(
+                company_id=company_id,
                 page=page,
                 page_size=page_size,
-                total_pages=0,
+                search=search,
+                status=status,
             )
 
     def _parse_notification_user(
@@ -267,6 +296,31 @@ class ExecutiveService:
             updated_at=datetime.utcnow(),
         )
 
+    def _fetch_notification_user_by_id(
+        self,
+        executive_id: int,
+        company_id: int,
+    ) -> Optional[ExecutiveResponse]:
+        """Fetch one executive from Bizwy notification API."""
+        notification_base_url = os.getenv("BIZWY_NOTIFICATION_URL", "").rstrip("/")
+        if not notification_base_url:
+            return None
+
+        endpoint = f"{notification_base_url}/users/{executive_id}"
+        try:
+            response = requests.get(endpoint, timeout=10)
+            response.raise_for_status()
+            parsed = self._parse_notification_user(response.json(), company_id)
+            if parsed and parsed.id == executive_id:
+                return parsed
+        except Exception:
+            logger.exception(
+                "Bizwy notification user lookup failed. endpoint=%s executive_id=%s",
+                endpoint,
+                executive_id,
+            )
+        return None
+
     def get_executive_from_bizwy_by_id(
         self,
         executive_id: int,
@@ -278,17 +332,12 @@ class ExecutiveService:
         """
         # 1) Try notification API direct lookup first. This matches payloads like:
         #    /notification/api/v1/users/{id}
-        notification_base_url = os.getenv("BIZWY_NOTIFICATION_URL", "").rstrip("/")
-        if notification_base_url:
-            endpoint = f"{notification_base_url}/users/{executive_id}"
-            try:
-                response = requests.get(endpoint, timeout=10)
-                response.raise_for_status()
-                parsed = self._parse_notification_user(response.json(), company_id)
-                if parsed and parsed.id == executive_id:
-                    return parsed
-            except Exception:
-                pass
+        parsed = self._fetch_notification_user_by_id(
+            executive_id=executive_id,
+            company_id=company_id,
+        )
+        if parsed:
+            return parsed
 
         # 2) Pull a broad page from listUsers.php and filter by id.
         result = self.list_executives_from_bizwy(
