@@ -1,36 +1,13 @@
-version: '3.8'
-
 services:
-  # PostgreSQL Database
-  postgres:
-    image: postgres:15-alpine
-    container_name: expense_tracker_db
-    environment:
-      POSTGRES_DB: expense_tracker
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: Saketh12@
-      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./migrations/init_db.sql:/docker-entrypoint-initdb.d/01_init.sql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d expense_tracker"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - expense_network
-
-  # FastAPI Application
+  # FastAPI — database is Aiven PostgreSQL (DATABASE_URL in .env)
   api:
-    build: 
+    build:
       context: .
       dockerfile: Dockerfile
     container_name: expense_tracker_api
+    env_file:
+      - .env
     environment:
-      - DATABASE_URL=postgresql://postgres:Saketh12%40@postgres:5432/expense_tracker
       - ENVIRONMENT=development
       - COMPANY_ID=2
       - HOST=0.0.0.0
@@ -39,17 +16,17 @@ services:
       - OCR_LANGUAGE=eng
     ports:
       - "8000:8000"
-    depends_on:
-      postgres:
-        condition: service_healthy
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
     volumes:
       - ./uploads:/app/uploads
-      - ./app:/app/app  # For hot-reload in development
+      - ./app:/app/app
     networks:
       - expense_network
     restart: unless-stopped
 
-  # pgAdmin (Optional - for database management)
+  # pgAdmin — register Aiven manually (host/port from .env comments or Aiven console)
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: expense_tracker_pgadmin
@@ -60,14 +37,10 @@ services:
       - "5050:80"
     volumes:
       - pgadmin_data:/var/lib/pgadmin
-    depends_on:
-      - postgres
     networks:
       - expense_network
 
 volumes:
-  postgres_data:
-    driver: local
   pgadmin_data:
     driver: local
 

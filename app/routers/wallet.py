@@ -94,7 +94,7 @@ async def list_transactions(
         max_amount=max_amount
     )
     
-    return service.list_transactions(
+    result = service.list_transactions(
         company_id=2,
         page=page,
         page_size=page_size,
@@ -102,6 +102,16 @@ async def list_transactions(
         sort_by=sort_by,
         sort_order=sort_order
     )
+    return {
+        "transactions": [
+            WalletTransactionResponse.model_validate(t).model_dump()
+            for t in result["transactions"]
+        ],
+        "total": result["total"],
+        "page": result["page"],
+        "page_size": result["page_size"],
+        "total_pages": result["total_pages"],
+    }
 
 @router.get("/balance", response_model=dict)
 async def get_wallet_balance(

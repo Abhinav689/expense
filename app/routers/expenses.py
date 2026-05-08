@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.database import get_db
@@ -15,6 +15,18 @@ from uuid import UUID
 
 router = APIRouter()
 
+
+def _error_payload_from_value_error(exc: ValueError) -> dict:
+    """
+    Convert service ValueError to structured API error payload.
+    Pattern supported: CODE|message
+    """
+    raw = str(exc)
+    if "|" in raw:
+        code, message = raw.split("|", 1)
+        return {"code": code.strip(), "message": message.strip()}
+    return {"code": "BILL_VALIDATION_ERROR", "message": raw}
+
 @router.post("/", response_model=BillResponse)
 async def create_bill(
     bill: BillCreate,
@@ -23,9 +35,12 @@ async def create_bill(
     """Create a new bill/expense"""
     service = ExpenseService(db)
     wallet_service = WalletService(db)
-    
-    # Create bill
-    new_bill = service.create_bill(bill, company_id=2)
+
+    try:
+        # Create bill
+        new_bill = service.create_bill(bill, company_id=2)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=_error_payload_from_value_error(exc))
     
     # Create wallet transaction
     wallet_service.create_transaction_from_bill(new_bill)
@@ -117,6 +132,7 @@ async def delete_bill(
 async def upload_attachment(
     bill_id: UUID,
     file: UploadFile = File(...),
+    upload_type: str = Form("MANUAL"),
     db: Session = Depends(get_db)
 ):
     """Upload attachment to a bill"""
@@ -129,7 +145,18 @@ async def upload_attachment(
     
     # Save file
     file_ext = file.filename.split('.')[-1]
-    file_name = f"{bill_id}_{datetime.now().strftime('%Y%m%d%H%M%S')}.{file_ext}"
+    normalized_upload_type = (upload_type or "MANUAL").strip().upper()
+    if normalized_upload_type not in {"MANUAL", "CAMERA"}:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "INVALID_UPLOAD_TYPE",
+                "message": "upload_type must be either MANUAL or CAMERA",
+            },
+        )
+
+    # Persist upload source in stored filename so OCR route can enforce policy
+    file_name = f"{normalized_upload_type.lower()}_{bill_id}_{datetime.now().strftime('%Y%m%d%H%M%S')}.{file_ext}"
     file_path = f"uploads/bills/{file_name}"
     
     with open(file_path, "wb") as buffer:
@@ -146,4 +173,7 @@ async def upload_attachment(
         mime_type=file.content_type
     )
     
-    return attachment
+    return {
+        **BillAttachmentSchema.model_validate(attachment).model_dump(),
+        "upload_type": normalized_upload_type,
+    }

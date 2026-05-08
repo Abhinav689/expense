@@ -205,7 +205,37 @@ class ExecutiveService:
                 total_pages=total_pages,
             )
         except Exception:
-            return self.list_executives(company_id, page, page_size, search, status)
+            # Avoid hard dependency on local DB when Bizwy is the intended source.
+            return ExecutiveListResponse(
+                executives=[],
+                total=0,
+                page=page,
+                page_size=page_size,
+                total_pages=0,
+            )
+
+    def get_executive_from_bizwy_by_id(
+        self,
+        executive_id: int,
+        company_id: int,
+    ) -> Optional[ExecutiveResponse]:
+        """
+        Fetch a specific executive from Bizwy by id.
+        Returns None when not found or when Bizwy is not configured/reachable.
+        """
+        # Pull a broad page from Bizwy and filter by id. This keeps integration
+        # simple because listUsers.php is already integrated and stable here.
+        result = self.list_executives_from_bizwy(
+            company_id=company_id,
+            page=1,
+            page_size=10000,
+            search=None,
+            status=None,
+        )
+        for executive in result.executives:
+            if executive.id == executive_id:
+                return executive
+        return None
     
     def update_executive(
         self, 

@@ -1,28 +1,130 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_, desc
+from sqlalchemy.exc import IntegrityError
 from typing import Optional, List
 from datetime import date, datetime
 from uuid import UUID
+import os
 from app.models.expense import Bill, BillAttachment, BillStatus
+from app.models.executive import Executive
+from app.models.tag import Tag
 from app.schemas.tag import TagCreate
 from app.services.tag_service import TagService
+from app.services.executive_service import ExecutiveService
 from app.schemas.expense import BillCreate, BillUpdate, BillResponse, BillListResponse
 import math
 
 class ExpenseService:
     def __init__(self, db: Session):
         self.db = db
+
+    def _resolve_company_id(self, requested_company_id: int, executive_id: int) -> int:
+        """
+        Resolve company id from executive when possible.
+        This avoids FK failures when API callers pass a valid executive from
+        a company different from the hardcoded default.
+        """
+        executive_service = ExecutiveService(self.db)
+        bizwy_enabled = bool(os.getenv("BIZWY_BASE_URL", "").strip())
+
+        # Prefer Bizwy as the source of truth for executive ids.
+        bizwy_executive = executive_service.get_executive_from_bizwy_by_id(
+            executive_id=executive_id,
+            company_id=requested_company_id,
+        )
+        if bizwy_executive:
+            return bizwy_executive.company_id or requested_company_id
+
+        if bizwy_enabled:
+            raise ValueError(
+                f"EXECUTIVE_NOT_FOUND|Executive with id '{executive_id}' not found in Bizwy data"
+            )
+
+        # Local fallback for offline / non-Bizwy environments.
+        executive = self.db.query(Executive).filter(Executive.id == executive_id).first()
+        if executive:
+            return executive.company_id or requested_company_id
+
+        raise ValueError(f"EXECUTIVE_NOT_FOUND|Executive with id '{executive_id}' not found in Bizwy/local data")
     
     def create_bill(self, bill_data: BillCreate, company_id: int) -> Bill:
         """Create a new bill"""
-        # Handle custom tag creation
+        company_id = self._resolve_company_id(company_id, bill_data.executive_id)
+
+        # Resolve category/tag from string category, tag id, and custom tag.
         tag_id = bill_data.tag_id
-        if bill_data.custom_tag and not tag_id:
-            # Create new tag through TagService (local DB + Bizwy sync)
-            tag_service = TagService(self.db)
+        normalized_category = (bill_data.category or "").strip()
+        normalized_custom_tag = (bill_data.custom_tag or "").strip()
+        tag_service = TagService(self.db)
+
+        if normalized_category and not tag_id:
+            if normalized_category.lower() == "other":
+                if normalized_custom_tag:
+                    # For "Other", create if missing, else reuse existing.
+                    new_tag = tag_service.get_or_create_tag(
+                        name=normalized_custom_tag,
+                        company_id=company_id,
+                        source="USER_CREATED",
+                        executive_id=bill_data.executive_id,
+                    )
+                    tag_id = new_tag.id
+                else:
+                    # If "Other" is selected but no custom tag is provided,
+                    # map to existing "Other" category.
+                    other_tag = tag_service.get_or_create_tag(
+                        name="Other",
+                        company_id=company_id,
+                        executive_id=bill_data.executive_id,
+                    )
+                    tag_id = other_tag.id
+            else:
+                # For regular categories, use Bizwy categories list as source and
+                # map by name into local tags table.
+                bizwy_tags = tag_service.list_tags_from_bizwy(
+                    company_id=company_id,
+                    include_inactive=False,
+                    search=normalized_category,
+                )
+                normalized_input = normalized_category.lower()
+                matched_bizwy_tag = next(
+                    (
+                        item
+                        for item in bizwy_tags
+                        if str(item.get("name", "")).strip().lower() == normalized_input
+                    ),
+                    None,
+                )
+                if not matched_bizwy_tag:
+                    # Fuzzy fallback: allow simple partial matches like "food" -> "Food & Dining".
+                    matched_bizwy_tag = next(
+                        (
+                            item
+                            for item in bizwy_tags
+                            if normalized_input in str(item.get("name", "")).strip().lower()
+                            or str(item.get("name", "")).strip().lower() in normalized_input
+                        ),
+                        None,
+                    )
+
+                if matched_bizwy_tag:
+                    local_tag = tag_service.get_or_create_tag(
+                        name=str(matched_bizwy_tag.get("name")).strip(),
+                        company_id=company_id,
+                        source="PREDEFINED",
+                        executive_id=bill_data.executive_id,
+                    )
+                    tag_id = local_tag.id
+                else:
+                    raise ValueError(
+                        "CATEGORY_NOT_FOUND|"
+                        f"Category '{normalized_category}' is not available in Bizwy tags. "
+                        "Select 'Other' and pass custom_tag to create a new one."
+                    )
+        elif normalized_custom_tag and not tag_id:
+            # Backward compatibility: old payloads using only custom_tag.
             new_tag = tag_service.create_tag(
                 TagCreate(
-                    name=bill_data.custom_tag.strip(),
+                    name=normalized_custom_tag,
                     description=f"Auto-created from bill '{bill_data.bill_name}'",
                     source="USER_CREATED",
                     created_by_executive_id=bill_data.executive_id,
@@ -31,6 +133,17 @@ class ExpenseService:
                 company_id=company_id,
             )
             tag_id = new_tag.id
+
+        if tag_id:
+            tag = self.db.query(Tag).filter(
+                Tag.id == tag_id,
+                Tag.company_id == company_id,
+                Tag.is_active == True,
+            ).first()
+            if not tag:
+                raise ValueError(
+                    f"TAG_INVALID|Tag with id '{tag_id}' is invalid for executive/company context"
+                )
         
         new_bill = Bill(
             company_id=company_id,
@@ -46,7 +159,7 @@ class ExpenseService:
             due_date=bill_data.due_date,
             transaction_type=bill_data.transaction_type,
             tag_id=tag_id,
-            custom_tag=bill_data.custom_tag,
+            custom_tag=normalized_custom_tag or None,
             description=bill_data.description,
             remarks=bill_data.remarks,
             vendor_name=bill_data.vendor_name,
@@ -57,7 +170,13 @@ class ExpenseService:
         )
         
         self.db.add(new_bill)
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise ValueError(
+                "BILL_CREATE_FAILED|Bill could not be created due to invalid linked data"
+            ) from exc
         self.db.refresh(new_bill)
         return new_bill
     

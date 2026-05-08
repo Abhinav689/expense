@@ -1,8 +1,14 @@
 # Expense Tracker API - Input and Output JSON Reference
 
-Base URL: `http://localhost:8000`
+**Production base URL:** `https://expense-tracker-ms81.onrender.com`
 
-API Base Prefix: `/api/v1`
+- **Swagger UI:** [https://expense-tracker-ms81.onrender.com/docs](https://expense-tracker-ms81.onrender.com/docs)
+- **ReDoc:** `https://expense-tracker-ms81.onrender.com/redoc`
+- **OpenAPI JSON:** `https://expense-tracker-ms81.onrender.com/openapi.json`
+
+API base prefix: `/api/v1`
+
+Example: `GET https://expense-tracker-ms81.onrender.com/health`
 
 Status values used by bills: `PENDING`, `APPROVED`, `REJECTED`
 
@@ -24,7 +30,7 @@ Status values used by bills: `PENDING`, `APPROVED`, `REJECTED`
   "version": "1.0.0",
   "status": "running",
   "company_id": 2,
-  "timestamp": "2026-05-07T18:20:00.000000",
+  "timestamp": "2026-05-08T05:11:40.441367",
   "endpoints": {
     "docs": "/docs",
     "redoc": "/redoc",
@@ -46,7 +52,7 @@ Status values used by bills: `PENDING`, `APPROVED`, `REJECTED`
 {
   "status": "healthy",
   "database": "connected",
-  "timestamp": "2026-05-07T18:20:00.000000",
+  "timestamp": "2026-05-08T05:11:40.439776",
   "version": "1.0.0",
   "uptime": "running"
 }
@@ -67,7 +73,12 @@ Status values used by bills: `PENDING`, `APPROVED`, `REJECTED`
   "features": [
     "Expense Management",
     "OCR Bill Scanning",
-    "Wallet Tracking"
+    "Wallet Tracking",
+    "Tag Management",
+    "Executive Tracking",
+    "Dashboard Analytics",
+    "Multi-format Upload (JPG, PNG, PDF)",
+    "Export Reports (JSON, CSV)"
   ],
   "supported_formats": ["JPG", "PNG", "PDF"],
   "max_file_size": "10MB",
@@ -102,8 +113,8 @@ Base path: `/api/v1/tags`
     "description": "Office stationery and supplies",
     "source": "USER_CREATED",
     "is_active": true,
-    "created_at": "2026-05-07T17:00:00.000000",
-    "updated_at": "2026-05-07T17:00:00.000000"
+    "created_at": "2026-05-08T17:00:00.000000",
+    "updated_at": "2026-05-08T17:00:00.000000"
   }
 ]
 ```
@@ -131,8 +142,8 @@ Base path: `/api/v1/tags`
   "description": "User entered custom category",
   "source": "USER_CREATED",
   "is_active": true,
-  "created_at": "2026-05-07T18:21:10.000000",
-  "updated_at": "2026-05-07T18:21:10.000000"
+  "created_at": "2026-05-08T18:21:10.000000",
+  "updated_at": "2026-05-08T18:21:10.000000"
 }
 ```
 
@@ -152,8 +163,8 @@ Base path: `/api/v1/tags`
   "description": "User entered custom category",
   "source": "USER_CREATED",
   "is_active": true,
-  "created_at": "2026-05-07T18:21:10.000000",
-  "updated_at": "2026-05-07T18:21:10.000000"
+  "created_at": "2026-05-08T18:21:10.000000",
+  "updated_at": "2026-05-08T18:21:10.000000"
 }
 ```
 
@@ -177,8 +188,8 @@ Base path: `/api/v1/tags`
   "description": "Updated custom category",
   "source": "USER_CREATED",
   "is_active": true,
-  "created_at": "2026-05-07T18:21:10.000000",
-  "updated_at": "2026-05-07T18:25:10.000000"
+  "created_at": "2026-05-08T18:21:10.000000",
+  "updated_at": "2026-05-08T18:25:10.000000"
 }
 ```
 
@@ -226,8 +237,8 @@ Base path: `/api/v1/executives`
   "employee_code": "EMP001",
   "designation": "Manager",
   "status": "ACTIVE",
-  "created_at": "2026-05-07T17:00:00.000000",
-  "updated_at": "2026-05-07T17:00:00.000000"
+  "created_at": "2026-05-08T17:00:00.000000",
+  "updated_at": "2026-05-08T17:00:00.000000"
 }
 ```
 
@@ -251,8 +262,8 @@ Base path: `/api/v1/executives`
       "employee_code": "EMP001",
       "designation": "Manager",
       "status": "ACTIVE",
-      "created_at": "2026-05-07T17:00:00.000000",
-      "updated_at": "2026-05-07T17:00:00.000000"
+      "created_at": "2026-05-08T17:00:00.000000",
+      "updated_at": "2026-05-08T17:00:00.000000"
     }
   ],
   "total": 1,
@@ -280,8 +291,8 @@ Base path: `/api/v1/executives`
   "employee_code": "EMP001",
   "designation": "Manager",
   "status": "ACTIVE",
-  "created_at": "2026-05-07T17:00:00.000000",
-  "updated_at": "2026-05-07T17:00:00.000000"
+  "created_at": "2026-05-08T17:00:00.000000",
+  "updated_at": "2026-05-08T17:00:00.000000"
 }
 ```
 
@@ -303,8 +314,8 @@ Base path: `/api/v1/executives`
   "employee_code": "EMP001",
   "designation": "Manager",
   "status": "ACTIVE",
-  "created_at": "2026-05-07T17:00:00.000000",
-  "updated_at": "2026-05-07T17:00:00.000000"
+  "created_at": "2026-05-08T17:00:00.000000",
+  "updated_at": "2026-05-08T17:00:00.000000"
 }
 ```
 
@@ -326,8 +337,8 @@ Base path: `/api/v1/executives`
   "employee_code": "EMP001",
   "designation": "Manager",
   "status": "ACTIVE",
-  "created_at": "2026-05-07T17:00:00.000000",
-  "updated_at": "2026-05-07T17:00:00.000000"
+  "created_at": "2026-05-08T17:00:00.000000",
+  "updated_at": "2026-05-08T17:00:00.000000"
 }
 ```
 
@@ -353,8 +364,8 @@ Base path: `/api/v1/executives`
   "employee_code": "EMP001",
   "designation": "Senior Manager",
   "status": "ACTIVE",
-  "created_at": "2026-05-07T17:00:00.000000",
-  "updated_at": "2026-05-07T18:30:00.000000"
+  "created_at": "2026-05-08T17:00:00.000000",
+  "updated_at": "2026-05-08T18:30:00.000000"
 }
 ```
 
@@ -391,8 +402,8 @@ Base path: `/api/v1/executives`
   "employee_code": "EMP001",
   "designation": "Senior Manager",
   "status": "ACTIVE",
-  "created_at": "2026-05-07T17:00:00.000000",
-  "updated_at": "2026-05-07T18:35:00.000000"
+  "created_at": "2026-05-08T17:00:00.000000",
+  "updated_at": "2026-05-08T18:35:00.000000"
 }
 ```
 
@@ -452,8 +463,8 @@ Base path: `/api/v1/executives`
     "employee_code": "EMP002",
     "designation": "Developer",
     "status": "ACTIVE",
-    "created_at": "2026-05-07T18:40:00.000000",
-    "updated_at": "2026-05-07T18:40:00.000000"
+    "created_at": "2026-05-08T18:40:00.000000",
+    "updated_at": "2026-05-08T18:40:00.000000"
   },
   {
     "id": 3,
@@ -464,8 +475,8 @@ Base path: `/api/v1/executives`
     "employee_code": "EMP003",
     "designation": "Accountant",
     "status": "ACTIVE",
-    "created_at": "2026-05-07T18:40:00.000000",
-    "updated_at": "2026-05-07T18:40:00.000000"
+    "created_at": "2026-05-08T18:40:00.000000",
+    "updated_at": "2026-05-08T18:40:00.000000"
   }
 ]
 ```
@@ -506,7 +517,7 @@ Base path: `/api/v1/expenses`
   "subtotal": 2200.0,
   "tax_amount": 300.0,
   "discount_amount": 0.0,
-  "bill_date": "2026-05-07",
+  "bill_date": "2026-05-08",
   "due_date": null,
   "transaction_type": "OUT",
   "tag_id": 1,
@@ -535,7 +546,7 @@ Base path: `/api/v1/expenses`
   "subtotal": 2200.0,
   "tax_amount": 300.0,
   "discount_amount": 0.0,
-  "bill_date": "2026-05-07",
+  "bill_date": "2026-05-08",
   "due_date": null,
   "transaction_type": "OUT",
   "tag_id": 1,
@@ -550,8 +561,8 @@ Base path: `/api/v1/expenses`
   "is_scanned": false,
   "ocr_confidence": null,
   "attachments": [],
-  "created_at": "2026-05-07T18:17:03.460833",
-  "updated_at": "2026-05-07T18:17:03.460833"
+  "created_at": "2026-05-08T18:17:03.460833",
+  "updated_at": "2026-05-08T18:17:03.460833"
 }
 ```
 
@@ -577,7 +588,7 @@ Base path: `/api/v1/expenses`
       "subtotal": 2200.0,
       "tax_amount": 300.0,
       "discount_amount": 0.0,
-      "bill_date": "2026-05-07",
+      "bill_date": "2026-05-08",
       "due_date": null,
       "transaction_type": "OUT",
       "tag_id": 1,
@@ -592,8 +603,8 @@ Base path: `/api/v1/expenses`
       "is_scanned": false,
       "ocr_confidence": null,
       "attachments": [],
-      "created_at": "2026-05-07T18:17:03.460833",
-      "updated_at": "2026-05-07T18:17:03.460833"
+      "created_at": "2026-05-08T18:17:03.460833",
+      "updated_at": "2026-05-08T18:17:03.460833"
     }
   ],
   "total": 1,
@@ -624,7 +635,7 @@ Base path: `/api/v1/expenses`
     "subtotal": 2200.0,
     "tax_amount": 300.0,
     "discount_amount": 0.0,
-    "bill_date": "2026-05-07",
+    "bill_date": "2026-05-08",
     "due_date": null,
     "transaction_type": "OUT",
     "tag_id": 1,
@@ -639,8 +650,8 @@ Base path: `/api/v1/expenses`
     "is_scanned": false,
     "ocr_confidence": null,
     "attachments": [],
-    "created_at": "2026-05-07T18:17:03.460833",
-    "updated_at": "2026-05-07T18:17:03.460833"
+    "created_at": "2026-05-08T18:17:03.460833",
+    "updated_at": "2026-05-08T18:17:03.460833"
   }
 ]
 ```
@@ -679,7 +690,7 @@ Base path: `/api/v1/expenses`
   "subtotal": 2200.0,
   "tax_amount": 300.0,
   "discount_amount": 0.0,
-  "bill_date": "2026-05-07",
+  "bill_date": "2026-05-08",
   "due_date": null,
   "transaction_type": "OUT",
   "tag_id": 1,
@@ -694,8 +705,8 @@ Base path: `/api/v1/expenses`
   "is_scanned": false,
   "ocr_confidence": null,
   "attachments": [],
-  "created_at": "2026-05-07T18:17:03.460833",
-  "updated_at": "2026-05-07T18:45:00.000000"
+  "created_at": "2026-05-08T18:17:03.460833",
+  "updated_at": "2026-05-08T18:45:00.000000"
 }
 ```
 
@@ -727,15 +738,19 @@ Base path: `/api/v1/expenses`
 {
   "id": "8d6e2bc8-a5fd-4961-b3e7-604383e0d309",
   "file_name": "invoice.jpg",
-  "file_path": "uploads/bills/ff84de12-cfea-4bbf-bbc3-0d85b765afcb_20260507184700.jpg",
+  "file_path": "uploads/bills/ff84de12-cfea-4bbf-bbc3-0d85b765afcb_20260508184700.jpg",
   "file_type": "JPG",
   "file_size": 102400,
   "mime_type": "image/jpeg",
   "is_original": true,
   "ocr_processed": false,
-  "uploaded_at": "2026-05-07T18:47:00.000000"
+  "uploaded_at": "2026-05-08T18:47:00.000000"
 }
 ```
+
+**Note:** `file_path` is relative. On production, the public URL is  
+`https://expense-tracker-ms81.onrender.com/` + `file_path` (for example  
+`https://expense-tracker-ms81.onrender.com/uploads/bills/...`).
 
 ---
 
@@ -767,7 +782,7 @@ Base path: `/api/v1/ocr`
       "total_amount": 1234.5,
       "subtotal": 1100.0,
       "tax_amount": 134.5,
-      "bill_date": "07-05-2026",
+      "bill_date": "08-05-2026",
       "vendor_name": "Example Store",
       "vendor_gst": "29ABCDE1234F2Z5",
       "vendor_phone": "9876543210",
@@ -781,7 +796,7 @@ Base path: `/api/v1/ocr`
     },
     "raw_text": "....ocr extracted text....",
     "confidence": 82,
-    "extracted_at": "2026-05-07T18:17:21.020000"
+    "extracted_at": "2026-05-08T18:17:21.020000"
   }
 }
 ```
@@ -832,7 +847,7 @@ Base path: `/api/v1/wallet`
   "balance_before": 5000.0,
   "balance_after": 15000.0,
   "description": "Monthly income",
-  "transaction_date": "2026-05-07T18:50:00.000000",
+  "transaction_date": "2026-05-08T18:50:00.000000",
   "category": "Salary",
   "payment_mode": "bank_transfer",
   "status": "COMPLETED",
@@ -861,7 +876,7 @@ Base path: `/api/v1/wallet`
       "balance_before": 5000.0,
       "balance_after": 15000.0,
       "description": "Monthly income",
-      "transaction_date": "2026-05-07T18:50:00.000000",
+      "transaction_date": "2026-05-08T18:50:00.000000",
       "category": "Salary",
       "payment_mode": "bank_transfer",
       "status": "COMPLETED",
@@ -890,7 +905,20 @@ Base path: `/api/v1/wallet`
   "current_balance": 15000.0,
   "total_in": 20000.0,
   "total_out": 5000.0,
-  "transaction_count": 10
+  "transaction_count": 10,
+  "last_updated": "2026-05-08T05:11:58.593759"
+}
+```
+
+**Output JSON (200)** — empty wallet example
+
+```json
+{
+  "current_balance": 0.0,
+  "total_in": 0.0,
+  "total_out": 0.0,
+  "transaction_count": 0,
+  "last_updated": "2026-05-08T05:11:58.593759"
 }
 ```
 
@@ -918,7 +946,7 @@ Base path: `/api/v1/wallet`
   },
   "daily_trend": [
     {
-      "date": "2026-05-07",
+      "date": "2026-05-08",
       "income": 10000.0,
       "expense": 2500.0
     }
@@ -1102,7 +1130,7 @@ Base path: `/api/v1/wallet`
     "balance_before": 15000.0,
     "balance_after": 20000.0,
     "description": "Bonus",
-    "transaction_date": "2026-05-07T18:52:00.000000",
+    "transaction_date": "2026-05-08T18:52:00.000000",
     "category": "Income",
     "payment_mode": "bank_transfer",
     "status": "COMPLETED",
@@ -1113,7 +1141,7 @@ Base path: `/api/v1/wallet`
 ]
 ```
 
-### GET `/api/v1/wallet/daily-summary?start_date=2026-05-01&end_date=2026-05-07`
+### GET `/api/v1/wallet/daily-summary?start_date=2026-05-01&end_date=2026-05-08`
 
 **Input JSON**
 ```json
@@ -1124,7 +1152,7 @@ Base path: `/api/v1/wallet`
 ```json
 [
   {
-    "date": "2026-05-07",
+    "date": "2026-05-08",
     "income": 10000.0,
     "expense": 2500.0,
     "net": 7500.0,
@@ -1189,7 +1217,7 @@ Base path: `/api/v1/wallet`
 **Output JSON (200)**
 ```json
 {
-  "csv_data": "Date,Type,Amount,Balance Before,Balance After,Category,Payment Mode,Description\n2026-05-07,IN,10000.0,5000.0,15000.0,Salary,bank_transfer,Monthly income\n"
+  "csv_data": "Date,Type,Amount,Balance Before,Balance After,Category,Payment Mode,Description\n2026-05-08,IN,10000.0,5000.0,15000.0,Salary,bank_transfer,Monthly income\n"
 }
 ```
 
@@ -1206,16 +1234,26 @@ Base path: `/api/v1/dashboard`
 {}
 ```
 
-**Output JSON (200)**
+**Output JSON (200)**  
+(Shape from production; empty database returns zeros.)
+
 ```json
 {
-  "total_income": 20000.0,
-  "total_expense": 5000.0,
-  "net_balance": 15000.0,
-  "total_bills": 12,
-  "pending_bills": 3,
-  "approved_bills": 8,
-  "rejected_bills": 1
+  "total_in": 20000.0,
+  "total_out": 5000.0,
+  "wallet_balance": 15000.0,
+  "total_bills": 12
+}
+```
+
+**Output JSON (200)** — empty database example
+
+```json
+{
+  "total_in": 0,
+  "total_out": 0,
+  "wallet_balance": 0,
+  "total_bills": 0
 }
 ```
 
@@ -1236,7 +1274,7 @@ Base path: `/api/v1/dashboard`
     "balance_before": 5000.0,
     "balance_after": 15000.0,
     "description": "Monthly income",
-    "transaction_date": "2026-05-07T18:50:00.000000",
+    "transaction_date": "2026-05-08T18:50:00.000000",
     "category": "Salary",
     "payment_mode": "bank_transfer",
     "status": "COMPLETED"
@@ -1263,6 +1301,8 @@ Base path: `/api/v1/dashboard`
 ]
 ```
 
+When there are no matching bills, the API returns `[]`.
+
 ---
 
 ## 8) Standard Error Response Format
@@ -1282,7 +1322,7 @@ Most errors follow the global handler structure:
         "type": "greater_than"
       }
     ],
-    "timestamp": "2026-05-07T18:55:00.000000"
+    "timestamp": "2026-05-08T18:55:00.000000"
   }
 }
 ```

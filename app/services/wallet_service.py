@@ -343,7 +343,7 @@ class WalletService:
             average_transaction=round(avg_amount, 2),
             largest_transaction=float(largest.amount) if largest else 0,
             smallest_transaction=float(smallest.amount) if smallest else 0,
-            most_used_category=category_stats[0] if category_stats else "N/A",
+            most_used_category=(category_stats[0] or "Uncategorized") if category_stats else "N/A",
             most_used_payment_mode=payment_stats[0][0] if payment_stats else "N/A",
             category_distribution={},
             payment_mode_distribution={p[0]: p[1] for p in payment_stats},

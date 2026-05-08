@@ -1,8 +1,8 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, AliasChoices, ConfigDict, field_validator
 from typing import Optional, List
 from datetime import date, datetime
 from uuid import UUID
-from decimal import Decimal
+import re
 
 class BillAttachmentSchema(BaseModel):
     id: Optional[UUID] = None
@@ -19,25 +19,72 @@ class BillAttachmentSchema(BaseModel):
         from_attributes = True
 
 class BillCreate(BaseModel):
-    bill_name: str = Field(..., max_length=500)
-    bill_number: Optional[str] = None
-    total_amount: float = Field(..., gt=0)
-    subtotal: Optional[float] = 0.00
-    tax_amount: Optional[float] = 0.00
-    discount_amount: Optional[float] = 0.00
-    bill_date: date
-    due_date: Optional[date] = None
-    transaction_type: str = "OUT"
-    tag_id: Optional[int] = None
-    custom_tag: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    bill_name: str = Field(..., max_length=500, validation_alias=AliasChoices("bill_name", "billName"))
+    bill_number: Optional[str] = Field(default=None, validation_alias=AliasChoices("bill_number", "billNumber"))
+    total_amount: float = Field(..., gt=0, validation_alias=AliasChoices("total_amount", "totalAmount"))
+    subtotal: Optional[float] = Field(default=0.00)
+    tax_amount: Optional[float] = Field(default=0.00, validation_alias=AliasChoices("tax_amount", "taxAmount"))
+    discount_amount: Optional[float] = Field(default=0.00, validation_alias=AliasChoices("discount_amount", "discountAmount"))
+    bill_date: date = Field(..., validation_alias=AliasChoices("bill_date", "billDate"))
+    due_date: Optional[date] = Field(default=None, validation_alias=AliasChoices("due_date", "dueDate"))
+    transaction_type: str = Field(default="OUT", validation_alias=AliasChoices("transaction_type", "transactionType"))
+    category: Optional[str] = None
+    tag_id: Optional[int] = Field(default=None, validation_alias=AliasChoices("tag_id", "tagId"))
+    custom_tag: Optional[str] = Field(default=None, validation_alias=AliasChoices("custom_tag", "customTag"))
     description: Optional[str] = None
     remarks: Optional[str] = None
-    vendor_name: Optional[str] = None
-    vendor_gst: Optional[str] = None
-    vendor_phone: Optional[str] = None
-    vendor_email: Optional[str] = None
-    executive_id: int
-    branch_id: Optional[int] = None
+    vendor_name: Optional[str] = Field(default=None, validation_alias=AliasChoices("vendor_name", "vendorName"))
+    vendor_gst: Optional[str] = Field(default=None, validation_alias=AliasChoices("vendor_gst", "vendorGst"))
+    vendor_phone: Optional[str] = Field(default=None, validation_alias=AliasChoices("vendor_phone", "vendorPhone"))
+    vendor_email: Optional[str] = Field(default=None, validation_alias=AliasChoices("vendor_email", "vendorEmail"))
+    executive_id: int = Field(..., validation_alias=AliasChoices("executive_id", "executiveId"))
+    branch_id: Optional[int] = Field(default=None, validation_alias=AliasChoices("branch_id", "branchId"))
+
+    @field_validator("bill_date", "due_date", mode="before")
+    @classmethod
+    def parse_dates(cls, value):
+        if value in (None, ""):
+            return None
+        if isinstance(value, date):
+            return value
+        if isinstance(value, str):
+            raw = value.strip()
+            # Accept dd/mm/yyyy and dd-mm-yyyy from frontend.
+            for fmt in ("%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d"):
+                try:
+                    return datetime.strptime(raw, fmt).date()
+                except ValueError:
+                    continue
+        return value
+
+    @field_validator("total_amount", "subtotal", "tax_amount", "discount_amount", mode="before")
+    @classmethod
+    def parse_amounts(cls, value):
+        if value in (None, ""):
+            return 0.0
+        if isinstance(value, (int, float)):
+            return float(value)
+        if isinstance(value, str):
+            normalized = value.strip().replace(",", "")
+            match = re.search(r"-?\d+(?:\.\d+)?", normalized)
+            if not match:
+                raise ValueError("Amount must contain a valid numeric value")
+            return float(match.group(0))
+        return value
+
+    @field_validator("transaction_type", mode="before")
+    @classmethod
+    def normalize_transaction_type(cls, value):
+        if value is None:
+            return "OUT"
+        normalized = str(value).strip().upper()
+        if normalized in ("OUT", "EXPENSE"):
+            return "OUT"
+        if normalized in ("IN", "INCOME"):
+            return "IN"
+        return normalized
 
 class BillUpdate(BaseModel):
     bill_name: Optional[str] = None

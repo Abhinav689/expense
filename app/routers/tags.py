@@ -10,14 +10,19 @@ router = APIRouter()
 @router.get("/", response_model=List[TagResponse])
 async def list_tags(
     include_inactive: bool = False,
-    use_bizwy: bool = True,
+    use_bizwy: bool = False,
     db: Session = Depends(get_db)
 ):
     """List all tags/categories"""
     service = TagService(db)
     if use_bizwy:
         return service.list_tags_from_bizwy(company_id=2, include_inactive=include_inactive)
-    return service.list_tags(company_id=2, include_inactive=include_inactive)
+    return service.list_tags(
+        company_id=2,
+        include_inactive=include_inactive,
+        sort_by="id",
+        sort_order="asc",
+    )
 
 @router.post("/", response_model=TagResponse)
 async def create_tag(

@@ -21,8 +21,19 @@ router = APIRouter()
 async def scan_bill(
     file: UploadFile = File(...),
     executive_id: Optional[int] = Form(None),
+    upload_type: str = Form("CAMERA"),
     db: Session = Depends(get_db),
 ):
+    normalized_upload_type = (upload_type or "CAMERA").strip().upper()
+    if normalized_upload_type != "CAMERA":
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "OCR_CAMERA_ONLY",
+                "message": "OCR is allowed only for CAMERA uploads",
+            },
+        )
+
     allowed_types = {
         "image/jpeg": "JPG",
         "image/png": "PNG",
@@ -127,6 +138,16 @@ async def process_existing_attachment(
 
     if not os.path.exists(attachment.file_path):
         raise HTTPException(status_code=404, detail=f"Attachment file not found: {attachment.file_path}")
+
+    stored_name = os.path.basename(attachment.file_path).lower()
+    if not stored_name.startswith("camera_"):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "OCR_CAMERA_ONLY",
+                "message": "OCR is allowed only for CAMERA uploads. Manual uploads are OCR-disabled.",
+            },
+        )
 
     ocr_service = OCRService(db)
     result = await ocr_service.process_bill_image(

@@ -4,6 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from sqlalchemy import text
 import os
 import logging
 from datetime import datetime
@@ -22,9 +23,11 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # Create database tables
+DB_READY = False
 try:
     Base.metadata.create_all(bind=engine)
     logger.info("Database tables created successfully")
+    DB_READY = True
 except Exception as e:
     logger.error(f"Error creating database tables: {str(e)}")
 
@@ -123,15 +126,29 @@ app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     """Handle HTTP exceptions"""
     logger.warning(f"HTTP exception: {exc.status_code} - {exc.detail}")
+    error_detail = exc.detail
+    if isinstance(error_detail, dict):
+        error_code = error_detail.get("code", exc.status_code)
+        error_message = error_detail.get("message", "Request failed")
+        extra_details = error_detail.get("details")
+    else:
+        error_code = exc.status_code
+        error_message = str(error_detail)
+        extra_details = None
+
+    error_payload = {
+        "code": error_code,
+        "message": error_message,
+        "timestamp": datetime.utcnow().isoformat()
+    }
+    if extra_details is not None:
+        error_payload["details"] = extra_details
+
     return JSONResponse(
         status_code=exc.status_code,
         content={
             "success": False,
-            "error": {
-                "code": exc.status_code,
-                "message": str(exc.detail),
-                "timestamp": datetime.utcnow().isoformat()
-            }
+            "error": error_payload
         }
     )
 
@@ -274,7 +291,6 @@ async def health_check():
     db_healthy = False
     try:
         # Check database connection
-        from sqlalchemy import text
         db = next(get_db())
         db.execute(text("SELECT 1"))
         db_healthy = True
@@ -342,11 +358,15 @@ async def startup_event():
     logger.info("Expense Tracker API Starting...")
     logger.info(f"Environment: {os.getenv('ENVIRONMENT', 'development')}")
     logger.info(f"Company ID: {os.getenv('COMPANY_ID', 2)}")
-    logger.info(f"Database: Connected")
+    logger.info(f"Database: {'Connected' if DB_READY else 'Disconnected'}")
     logger.info(f"Upload Directory: {os.path.abspath('uploads')}")
     logger.info("=" * 50)
     
-    # Create default tags if they don't exist
+    # Create default tags only when DB is available.
+    if not DB_READY:
+        logger.warning("Skipping default tag initialization because database is unavailable")
+        return
+
     try:
         from app.services.tag_service import TagService
         db = next(get_db())
